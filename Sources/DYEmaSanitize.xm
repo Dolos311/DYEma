@@ -72,7 +72,8 @@ static BOOL DYEmaSz(NSString *k) { return [[NSUserDefaults standardUserDefaults]
     NSMutableArray *keep = [NSMutableArray array];
     NSMutableArray *newIds = [NSMutableArray arrayWithArray:ids];
     for (id m in models) {
-        NSString *cid = [m valueForKey:@"channelID"];
+        NSString *cid = nil;
+        @try { cid = [m valueForKey:@"channelID"]; } @catch (__unused NSException *e) { cid = nil; }
         NSString *key = [cid isKindOfClass:[NSString class]] ? map[cid] : nil;
         BOOL hide = (key && DYEmaSz(key));
         if (hide) { if (cid) [newIds removeObject:cid]; }
