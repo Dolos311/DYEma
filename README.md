@@ -103,3 +103,42 @@ make package INSTALL=1
 - **全项目去 emoji**：源码内 emoji / 装饰符号已清零（图标统一用 SF Symbols / 原生线性图标），界面从简。
 - **伪装主页**：用 DAI 的"点别人头像 → 点图标伪装"，**无每日次数限制**（DY778/DYYY 无此功能）。
 - **体积优化**：`-Os` + dead_strip + strip，默认靠链接期去死代码压体积；要更小可用 Makefile 里的 LITE 裁剪方案。
+
+---
+
+## 七、v3 变更（原生轻量 · 去悬浮球/去花哨弹窗）
+
+- **移除悬浮球 / 首启弹窗 / 自绘长按卡片**：不再安装 `DAIFloatingButton`、`DAINoticeView`、`DAILongPressInjector`，减少常驻 UI 与动画，降低发热。
+- **保存走抖音原生长按面板（DYYY 内核）**：新增 `Sources/DYEmaNativeMenu.xm`，往原生 `AWEModernLongPressPanelTableViewController` 注入：**保存视频 / 保存封面 / 保存原声 / 保存当前原图 / 保存全部原图 / 作品数据 / 一键识曲**，图标用原生 `duxIconName`（`ic_...`），保存用 `DYYYManager`。
+- **续火花可"选人"**：设置 →「细节设置 → 自动续火花·选人/时段」打开 `DAIAutoSpark` 的好友选择+测试发送页。
+- **细节页**：本地刷礼 / 防误触·直播人数 / 发布时间属地 都可点进各自 `createSettingsViewController` 细调。
+- **伪装**：用 DAI 小丑模式（他人头像主页→封面「伪装」按钮，本机渲染，无每日限制）；设置里有「伪装·说明与效果」入口。
+- 说明：三个原始项目里**只有 DouyinAIHelper 有伪装/小丑**，DY778(1.0-3) 无此模块；如你有更新的 DY778 小丑版，发我可做合并增强。
+
+---
+
+## 八、v4 设置页重构（分类 → 二级页面）
+
+- 主页面不再是“一锅端”的长列表，改为 **7 个分类卡片**：通用 / 下载与保存 / 直播增强 / 主页与内容 / 互动与整理 / 缓存 / 其他。
+- 点分类进入 **二级页面**，相关的开关与“详细”入口集中在一起，干净不杂乱。
+- 图标统一 SF Symbols 线性图标，零 emoji；复杂功能（续火花选人、本地刷礼、发布时间、伪装说明、安全模式）在各自分类里点“详细”。
+- 参考项目已下载在 `D:\Downloads\mok\refs\`，清单见 `refs/README_REFERENCES.md`（可自行筛选要并入的功能）。
+
+---
+
+## 九、v5 安全 / 防更新（参考 DYYY）
+
+- 设置新增「**安全 / 防更新**」分类（`Sources/DYEmaSafetyPatch.xm`）：
+  - **屏蔽版本更新提示**（Hook `AWEVersionUpdateManager`，默认开）
+  - **禁止远端配置 / 热更新下发**（Hook `AWEABTestManager` 的 setAbTestData/incrementalUpdate/override/save/fetch，默认开）
+  - 安全模式（崩溃防护 / 退出）
+- 两开关均为 NSUserDefaults 键 `dyema.blockUpdate` / `dyema.blockABTest`，默认开，可在设置里关。
+- 说明：评论 IP 筛选**只在打开评论区且开启时**过滤评论数组，不影响视频打开/播放；默认关闭，不构成负担（待你确认后再并入）。
+
+---
+
+## 十、v6：评论区 IP 筛选 + 净化（全部默认关）
+
+- **`Sources/DYEmaCommentFilter.xm`**：自己写的精简版评论区按 IP 地区筛选（Hook `NSJSONSerialization`，仅"评论面板打开 + 开启"时过滤，刷视频零开销）。白/黑名单、显示未知地区、地区关键词可设。键 `dyema.cif.*`，**默认关**。
+- **`Sources/DYEmaSanitize.xm`**（参考 DYYY 实现）：去除广告（信息流/搜索/启动视频）、屏蔽精选/模板标签、屏蔽青少年模式弹窗、**移除顶部频道标签（商城/关注/精选·热点/朋友/附近）**。键 `dyema.sanitize.*`，**默认关**。
+- 设置里合并成「**净化 / 评论区**」一个分类，仍是"分类 → 二级页"的简洁结构，不新增堆叠。
