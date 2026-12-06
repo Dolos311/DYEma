@@ -21,7 +21,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = DYEma
 
 # 统一入口 + 设置页 + 下载桥 + DAI 全部模块 + DY778 全部模块（排除自带构造函数的 DY778Entry.m）+ DYYY 下载内核
-DYEma_FILES = $(wildcard Sources/*.m) \
+DYEma_FILES = $(wildcard Sources/*.m) $(wildcard Sources/*.xm) \
 	$(wildcard Sources/DAI/*.m) \
 	$(filter-out Sources/DY778/DY778Entry.m,$(wildcard Sources/DY778/*.m)) \
 	$(wildcard Sources/DYYY/*.m)
