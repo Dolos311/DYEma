@@ -1,0 +1,42 @@
+name: Build DYEma
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install toolchain (ldid / dpkg / xz)
+        run: |
+          brew update
+          brew install ldid xz
+          # dpkg 用于生成 deb
+          brew install dpkg || true
+
+      - name: Setup Theos + iOS SDK
+        run: |
+          export THEOS=$HOME/theos
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          # iOS SDK（theos/sdks 提供打包好的 SDK）
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "$THEOS/bin" >> $GITHUB_PATH
+
+      - name: Build package
+        run: |
+          make clean package FINALPACKAGE=1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DYEma-rootless
+          path: |
+            packages/*.deb
+            packages/*.dylib
+          if-no-files-found: warn
