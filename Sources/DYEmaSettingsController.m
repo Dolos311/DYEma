@@ -77,13 +77,12 @@ static NSArray *DYEmaCategories(void) {
             DRow(DRowAction, @"保存当前视频", @"DYYY 无水印内核", @"", @"", @"download", @"arrow.down.circle"),
             DRow(DRowAction, @"查看作品数据", @"播放 / 点赞 / 属地 / 主页", @"", @"", @"workdata", @"chart.bar.doc.horizontal"),
             DRow(DRowSwitch, @"显示发布时间 / IP 属地", @"播放页", @"dai", @"videoMetaLabelEnabled", @"", @"clock"),
-            DRow(DRowAction, @"发布时间 / 属地 · 详细", @"字体 / 位置", @"", @"", @"videometadetail", @"slider.horizontal.3"),
         ]},
         @{@"title": @"直播增强", @"sub": @"人数 · 时长 · 刷礼 · 点赞 · 福袋", @"icon": @"dot.radiowaves.left.and.right", @"rows": @[
             DRow(DRowSwitch, @"直播实时人数", @"右上角原生人数", @"dai", @"liveRealtimeViewerCountEnabled", @"", @"person.2"),
             DRow(DRowSwitch, @"直播开播时长", @"直播间浮层", @"dy778", @"liveInfo.duration", @"", @"timer"),
             DRow(DRowSwitch, @"本地刷礼 / 虚拟钻石", @"仅本机、不扣真钻", @"dai", @"liveLocalGiftEnabled", @"", @"gift"),
-            DRow(DRowAction, @"本地刷礼 · 详细", @"钻石 / 财富等级 / 榜一", @"", @"", @"giftdetail", @"slider.horizontal.3"),
+            DRow(DRowAction, @"设置本地钻石数", @"自定义虚拟余额（仅本机）", @"", @"", @"giftdiamonds", @"slider.horizontal.3"),
             DRow(DRowSwitch, @"直播自动点赞", @"双击开始 / 停止", @"dy778", @"liveLike.enabled", @"", @"hand.thumbsup"),
             DRow(DRowSwitch, @"福袋助手", @"自动参与普通福袋", @"dy778", @"lucky.enabled", @"", @"bag"),
         ]},
@@ -132,7 +131,6 @@ static NSArray *DYEmaCategories(void) {
         ]},
         @{@"title": @"其他", @"sub": @"自动续火花", @"icon": @"bolt", @"rows": @[
             DRow(DRowSwitch, @"自动续火花", @"默认关，开启后前台运行", @"dai", @"autoSparkEnabled", @"", @"bolt"),
-            DRow(DRowAction, @"续火花 · 选人 / 时段", @"选互关好友、测试发送", @"", @"", @"sparkdetail", @"person.2"),
         ]},
     ];
 }
@@ -155,7 +153,7 @@ static NSArray *DYEmaCategories(void) {
          [((UINavigationController *)top).viewControllers.firstObject isKindOfClass:[DYEmaSettingsController class]])) return;
     DYEmaSettingsController *vc = [[DYEmaSettingsController alloc] initWithStyle:UITableViewStyleInsetGrouped];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.modalPresentationStyle = UIModalPresentationFullScreen;   // 全屏，避免 pageSheet 下滑手势导致“一滑就退回”
     [top presentViewController:nav animated:YES completion:nil];
 }
 
@@ -264,9 +262,29 @@ static NSArray *DYEmaCategories(void) {
         [self showSafeMode];
     } else if ([a isEqualToString:@"notice"]) {
         [DYEmaNotice presentFrom:self completion:^(BOOL agreed) {}];
+    } else if ([a isEqualToString:@"giftdiamonds"]) {
+        [self editGiftDiamonds];
     } else if ([a isEqualToString:@"cifregions"]) {
         [self editCIFRegions];
     }
+}
+
+- (void)editGiftDiamonds {
+    DAIConfig *cfg = [DAIConfig shared];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"本地虚拟钻石"
+        message:@"自定义本机显示的钻石余额（仅本机，不扣真钻）" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.keyboardType = UIKeyboardTypeNumberPad;
+        tf.text = [NSString stringWithFormat:@"%lld", cfg.liveLocalDiamondConfigured];
+    }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) {
+        long long v = [ac.textFields.firstObject.text longLongValue];
+        if (v < 0) v = 0;
+        cfg.liveLocalDiamondConfigured = v;
+        cfg.liveLocalDiamondCurrent = v;
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
 }
 
 - (void)editCIFRegions {
