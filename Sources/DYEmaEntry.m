@@ -116,6 +116,9 @@ __attribute__((constructor)) static void DYEmaStart(void) {
         NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
         if ([ud objectForKey:@"dyema.blockUpdate"] == nil)  [ud setBool:YES forKey:@"dyema.blockUpdate"];
         if ([ud objectForKey:@"dyema.blockABTest"] == nil) [ud setBool:YES forKey:@"dyema.blockABTest"];
+        for (NSString *k in @[@"dyema.save.video", @"dyema.save.image", @"dyema.save.audio", @"dyema.save.cover", @"dyema.save.avatar"]) {
+            if ([ud objectForKey:k] == nil) [ud setBool:YES forKey:k];
+        }
         [ud synchronize];
 
         // 首次使用需先同意「使用须知/免责声明」才加载功能；已同意则直接加载。
