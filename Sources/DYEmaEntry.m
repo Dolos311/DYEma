@@ -75,27 +75,29 @@ static void DYEmaSeedDefaults(void) {
 static void DYEmaInstallModules(void) {
     BOOL safe = [DYESafetyGuard isSafeMode];
 
-    // ===== 核心稳定（安全模式下也保留）=====
-    DYESafeRun(@"DAI.SettingsInjector", ^{ [DAISettingsInjector install]; });     // 统一设置入口
-    DYESafeRun(@"DAI.JokerProfile",     ^{ [DAIJokerProfile install]; });         // 伪装主页（点头像→点图标）
-    DYESafeRun(@"DAI.VideoMetaLabel",   ^{ [DAIVideoMetaLabel install]; });       // 发布时间 / IP 属地
-    DYESafeRun(@"DAI.ConfirmGuard",     ^{ [DAIConfirmGuard installIfNeeded]; }); // 防误触 + 直播实时人数
-    DYESafeRun(@"DAI.LiveLocalGift",    ^{ [DAILiveLocalGift installIfEnabled]; });// 本地刷礼 / 财富等级
+    // ===== 核心（始终装，开销极低）=====
+    DYESafeRun(@"DAI.SettingsInjector", ^{ [DAISettingsInjector install]; });   // 设置入口
     DYESafeRun(@"DY778.Core",           ^{ DY778InstallCoreHooks(); });
-    DYESafeRun(@"DY778.LiveInfo",       ^{ DY778InstallLiveInfoHooks(); });        // 实时人数 / 开播时长
-    DYESafeRun(@"DY778.ListClear",      ^{ DY778InstallListClear(); });            // 列表清理
-    DYESafeRun(@"DY778.Cache",          ^{ DY778InstallCacheCleanerHooks(); });    // 缓存管理 + 开机自动清理
+    DYESafeRun(@"DY778.Cache",          ^{ DY778InstallCacheCleanerHooks(); });  // 缓存 + 开机清理（核心）
 
-    // ===== 事件型模块：始终安装（内部按开关判断，开启即生效，空闲开销低）=====
+    // ===== 其余全部“开启才装”（默认不装 → 刷视频零额外 Hook，显著降发热）=====
+    // 注意：开启后需重启抖音生效（安装发生在启动时）。
+    DAIConfig *cfg = [DAIConfig shared];
+    if (cfg.jokerEnabled)          DYESafeRun(@"DAI.Joker",     ^{ [DAIJokerProfile install]; });
+    if (cfg.videoMetaLabelEnabled) DYESafeRun(@"DAI.VideoMeta", ^{ [DAIVideoMetaLabel install]; });
+    if (cfg.liveLocalGiftEnabled)  DYESafeRun(@"DAI.LiveGift",  ^{ [DAILiveLocalGift installIfEnabled]; });
+    if (cfg.confirmFollowEnabled || cfg.confirmLikeEnabled || cfg.confirmCollectEnabled || cfg.liveRealtimeViewerCountEnabled)
+                                   DYESafeRun(@"DAI.Confirm",   ^{ [DAIConfirmGuard installIfNeeded]; });
+    if (DY778Bool(@"liveInfo.viewers") || DY778Bool(@"liveInfo.duration") || DY778Bool(@"liveInfo.cardDuration"))
+                                   DYESafeRun(@"DY778.LiveInfo",^{ DY778InstallLiveInfoHooks(); });
+    if (DY778Bool(@"listClear.enabled")) DYESafeRun(@"DY778.ListClear", ^{ DY778InstallListClear(); });
+
     if (!safe) {
-        DYESafeRun(@"DY778.LiveLike",    ^{ DY778InstallLiveLikeHooks(); });   // 直播自动点赞(真实点赞，开关控制)
-        DYESafeRun(@"DY778.LuckyBag",    ^{ DY778InstallLuckyBagHooks(); });   // 福袋(真实参与，开关控制)
-        DYESafeRun(@"DY778.DisplayStats",^{ DY778InstallDisplayStats(); });    // 数字自定义(仅本机)
-        DYESafeRun(@"DY778.Spark",       ^{ DY778InstallSpark(); });           // 聊天火花(仅本机)
-        // 逐条 Feed 型：默认不装，开启后重启生效（避免刷视频逐帧 Hook 开销 → 不越刷越烫）
-        if (DY778Bool(@"experimental.skipAds")) DYESafeRun(@"DY778.FeedFilter", ^{ DY778InstallFeedFilterHooks(); });
-    } else {
-        NSLog(@"[DYEma][Safety] 安全模式：跳过高风险 Hook");
+        if (DY778Bool(@"liveLike.enabled"))     DYESafeRun(@"DY778.LiveLike",    ^{ DY778InstallLiveLikeHooks(); });
+        if (DY778Bool(@"lucky.enabled"))        DYESafeRun(@"DY778.LuckyBag",    ^{ DY778InstallLuckyBagHooks(); });
+        if (DY778Bool(@"displayStats.enabled")) DYESafeRun(@"DY778.DisplayStats",^{ DY778InstallDisplayStats(); });
+        if (DY778Bool(@"spark.enabled"))        DYESafeRun(@"DY778.Spark",       ^{ DY778InstallSpark(); });
+        if (DY778Bool(@"experimental.skipAds")) DYESafeRun(@"DY778.FeedFilter",  ^{ DY778InstallFeedFilterHooks(); });
     }
 }
 
