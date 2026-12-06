@@ -25,6 +25,7 @@ static NSString * const kDAIConfirmLikeKey = @"dai_v104_confirm_like";
 static NSString * const kDAIConfirmCollectKey = @"dai_v104_confirm_collect";
 static NSString * const kDAILiveRealtimeCountKey = @"dai_v104_live_realtime_count";
 static NSString * const kDAIAutoSparkEnabledKey = @"dai_v104_auto_spark_enabled";
+static NSString * const kDAIVoiceForwardEnabledKey = @"dai_v104_voice_forward_enabled";
 static NSString * const kDAIAutoSparkMsgTextKey = @"dai_v104_auto_spark_msg_text";
 static NSString * const kDAIAutoSparkTimeWinOnKey = @"dai_v104_auto_spark_time_win_on";
 static NSString * const kDAIAutoSparkStartMinKey = @"dai_v104_auto_spark_start_min";
