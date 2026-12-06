@@ -19,15 +19,15 @@
 }
 
 + (UIColor *)amberAccent {
- return [UIColor colorWithRed:0.961 green:0.620 blue:0.043 alpha:1.0]; // #F59E0B
+ return [UIColor colorWithRed:0.247 green:0.451 blue:0.980 alpha:1.0]; // 中性蓝 #3F73FA
 }
 
 + (UIColor *)amberSoftBg {
- return [UIColor colorWithRed:0.961 green:0.620 blue:0.043 alpha:0.16];
+ return [UIColor colorWithRed:0.247 green:0.451 blue:0.980 alpha:0.14];
 }
 
 + (UIColor *)amberLightText {
- return [UIColor colorWithRed:0.988 green:0.827 blue:0.302 alpha:1.0]; // #FCD34D
+ return [UIColor colorWithRed:0.560 green:0.690 blue:1.0 alpha:1.0]; // #8FB0FF
 }
 
 + (UIColor *)primaryText {
