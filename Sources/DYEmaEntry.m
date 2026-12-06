@@ -8,6 +8,7 @@
 //
 #import <UIKit/UIKit.h>
 #import "DYESafetyGuard.h"
+#import "DYEmaNotice.h"
 #import "DY778Core.h"
 
 // —— DAI（DouyinAIHelper 基底）选中模块 ——
@@ -79,22 +80,22 @@ static void DYEmaInstallModules(void) {
     DYESafeRun(@"DAI.JokerProfile",     ^{ [DAIJokerProfile install]; });         // 伪装主页（点头像→点图标）
     DYESafeRun(@"DAI.VideoMetaLabel",   ^{ [DAIVideoMetaLabel install]; });       // 发布时间 / IP 属地
     DYESafeRun(@"DAI.ConfirmGuard",     ^{ [DAIConfirmGuard installIfNeeded]; }); // 防误触 + 直播实时人数
-    DYESafeRun(@"DAI.LongPress",        ^{ [DAILongPressInjector install]; });    // 长按菜单（下载/作品数据/识曲）
     DYESafeRun(@"DAI.LiveLocalGift",    ^{ [DAILiveLocalGift installIfEnabled]; });// 本地刷礼 / 财富等级
     DYESafeRun(@"DY778.Core",           ^{ DY778InstallCoreHooks(); });
     DYESafeRun(@"DY778.LiveInfo",       ^{ DY778InstallLiveInfoHooks(); });        // 实时人数 / 开播时长
     DYESafeRun(@"DY778.ListClear",      ^{ DY778InstallListClear(); });            // 列表清理
     DYESafeRun(@"DY778.Cache",          ^{ DY778InstallCacheCleanerHooks(); });    // 缓存管理 + 开机自动清理
 
-    // ===== 实验性 / 高风险（安全模式下跳过）=====
+    // ===== 事件型模块：始终安装（内部按开关判断，开启即生效，空闲开销低）=====
     if (!safe) {
-        DYESafeRun(@"DY778.LiveLike",   ^{ DY778InstallLiveLikeHooks(); });        // 直播自动点赞
-        DYESafeRun(@"DY778.LuckyBag",   ^{ DY778InstallLuckyBagHooks(); });        // 福袋助手
-        DYESafeRun(@"DY778.DisplayStats",^{ DY778InstallDisplayStats(); });        // 数字自定义
-        DYESafeRun(@"DY778.Spark",      ^{ DY778InstallSpark(); });                // 聊天火花
-        DYESafeRun(@"DY778.FeedFilter", ^{ DY778InstallFeedFilterHooks(); });      // 跳过疑似广告
+        DYESafeRun(@"DY778.LiveLike",    ^{ DY778InstallLiveLikeHooks(); });   // 直播自动点赞(真实点赞，开关控制)
+        DYESafeRun(@"DY778.LuckyBag",    ^{ DY778InstallLuckyBagHooks(); });   // 福袋(真实参与，开关控制)
+        DYESafeRun(@"DY778.DisplayStats",^{ DY778InstallDisplayStats(); });    // 数字自定义(仅本机)
+        DYESafeRun(@"DY778.Spark",       ^{ DY778InstallSpark(); });           // 聊天火花(仅本机)
+        // 逐条 Feed 型：默认不装，开启后重启生效（避免刷视频逐帧 Hook 开销 → 不越刷越烫）
+        if (DY778Bool(@"experimental.skipAds")) DYESafeRun(@"DY778.FeedFilter", ^{ DY778InstallFeedFilterHooks(); });
     } else {
-        NSLog(@"[DYEma][Safety] 安全模式启用：跳过高风险 Hook（自动点赞/福袋/数字/火花/跳过广告）");
+        NSLog(@"[DYEma][Safety] 安全模式：跳过高风险 Hook");
     }
 }
 
@@ -109,32 +110,51 @@ __attribute__((constructor)) static void DYEmaStart(void) {
         DY778RegisterDefaults();
         DYEmaSeedDefaults();
 
-        dispatch_async(dispatch_get_main_queue(), ^{
+        // 安全默认：屏蔽版本更新 / 禁止 ABTest 热更新下发（默认开，可在设置「安全」里关）
+        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+        if ([ud objectForKey:@"dyema.blockUpdate"] == nil)  [ud setBool:YES forKey:@"dyema.blockUpdate"];
+        if ([ud objectForKey:@"dyema.blockABTest"] == nil) [ud setBool:YES forKey:@"dyema.blockABTest"];
+        [ud synchronize];
+
+        // 首次使用需先同意「使用须知/免责声明」才加载功能；已同意则直接加载。
+        __block void (^beginAfterConsent)(void);
+        __block void (^tryShowNotice)(void);
+        __block NSInteger noticeTries = 0;
+
+        beginAfterConsent = ^{
             if (DYEmaDidInstall) return;
             DYEmaDidInstall = YES;
-
             DYEmaInstallModules();
-            // 抖音冷启动时部分类较晚就绪，延迟多次补装（幂等）
-            for (NSNumber *delay in @[@1, @3, @10]) {
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
-                               dispatch_get_main_queue(), ^{ DYEmaInstallModules(); });
-            }
-
-            // 回到前台：同步悬浮球 / 首启通知 / 自动续火花
+            // 抖音冷启动类稍晚就绪：只补装一次，不反复重装（避免钩子叠加→发热）
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{ DYEmaInstallModules(); });
+            // 回前台：只做自动续火花
             [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                               object:nil
                                                                queue:[NSOperationQueue mainQueue]
                                                           usingBlock:^(__unused NSNotification *note) {
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
-                               dispatch_get_main_queue(), ^{
-                    DYEmaInstallModules();
-                    UIWindow *win = [DAIVideoExtractor activeKeyWindow];
-                    if (!win) return;
-                    [DAIFloatingButton syncVisibilityWithConfig];
-                    [DAINoticeView showFirstLaunchNoticeIfNeededInWindow:win];
-                    if ([DAIConfig shared].autoSparkEnabled) [DAIAutoSpark checkOnAppActive];   // 精简：仅开启后前台才运行
-                });
+                if ([DAIConfig shared].autoSparkEnabled) {
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
+                                   dispatch_get_main_queue(), ^{ [DAIAutoSpark checkOnAppActive]; });
+                }
             }];
-        });
+        };
+
+        tryShowNotice = ^{
+            UIViewController *top = [DAIVideoExtractor topMostViewController];
+            if (!top) {
+                if (++noticeTries < 30) {
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                                   dispatch_get_main_queue(), tryShowNotice);
+                }
+                return;
+            }
+            [DYEmaNotice presentIfNeededFrom:top completion:^(BOOL agreed) {
+                if (agreed) beginAfterConsent();   // 同意后才加载功能
+            }];
+        };
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), tryShowNotice);
     }
 }
