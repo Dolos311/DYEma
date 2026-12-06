@@ -7,7 +7,12 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
-static BOOL DYEmaCIFEnabled(void)  { return [[NSUserDefaults standardUserDefaults] boolForKey:@"dyema.cif.enabled"]; }
+static BOOL DYEmaCIFEnabled(void) {
+    // 缓存开启状态：避免每次 JSON 解析都读 NSUserDefaults（降发热）。开启/关闭需重启生效。
+    static BOOL ready = NO, on = NO;
+    if (!ready) { on = [[NSUserDefaults standardUserDefaults] boolForKey:@"dyema.cif.enabled"]; ready = YES; }
+    return on;
+}
 static BOOL DYEmaCIFBlacklist(void){ return [[NSUserDefaults standardUserDefaults] boolForKey:@"dyema.cif.blacklist"]; }
 static BOOL DYEmaCIFShowUnknown(void){ return [[NSUserDefaults standardUserDefaults] boolForKey:@"dyema.cif.showUnknown"]; }
 static BOOL gDYEmaCIFPanelActive = NO;
