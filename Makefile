@@ -14,7 +14,7 @@ FINALPACKAGE = 1
 PACKAGE_VERSION = 1.0.0
 INSTALL_TARGET_PROCESSES = Aweme
 
-DYEma_BUILD_TIME := $(shell TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')
+DYEma_BUILD_TIME := $(shell TZ=Asia/Shanghai date '+%Y-%m-%d_%H:%M')
 
 include $(THEOS)/makefiles/common.mk
 
