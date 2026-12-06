@@ -7,7 +7,8 @@ static NSString *const kDYESGCountKey = @"dyema.crashCount";
 static NSString *const kDYESGSafeKey  = @"dyema.safeMode";
 static NSString *const kDYESGLastKey  = @"dyema.lastCrash";
 
-static void DYESGUncaughtHandler(NSException *e) {
+// NSSetUncaughtExceptionHandler 只接受 C 函数指针（不能传 block）
+static void DYESGUncaughtExceptionHandler(NSException *e) {
     NSString *desc = [NSString stringWithFormat:@"%@: %@", e.name ?: @"Exception", e.reason ?: @""];
     [[NSUserDefaults standardUserDefaults] setObject:desc forKey:kDYESGLastKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
@@ -29,8 +30,7 @@ static void DYESGUncaughtHandler(NSException *e) {
     [d synchronize];
 
     // 未捕获异常：记录描述（不吞异常，交给系统）
-    // NSSetUncaughtExceptionHandler 要的是 C 函数指针，不能传 block
-    NSSetUncaughtExceptionHandler(DYESGUncaughtHandler);
+    NSSetUncaughtExceptionHandler(DYESGUncaughtExceptionHandler);
 
     // 稳定 5 分钟 → 清零计数、退出安全模式
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300 * NSEC_PER_SEC)),
