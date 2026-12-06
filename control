@@ -1,0 +1,9 @@
+Package: com.yn.dyema
+Name: DYEma
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: DYEma —— 合并 DYYY / DY778 / DouyinAIHelper 的抖音增强插件（自选功能集）。
+Maintainer: YunnanEma
+Author: YunnanEma
+Section: Tweaks
+Depends: firmware (>= 14.0)
