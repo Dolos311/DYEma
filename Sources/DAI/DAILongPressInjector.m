@@ -401,6 +401,7 @@ static void DAI_Hook_LP_ViewDidAppear(id self, SEL _cmd, BOOL animated) {
 }
 
 + (void)attachToPanelIfNeeded:(UIViewController *)vc {
+    return; // 【DYEma】禁用 DAI 自绘长按卡片；长按入口统一由原生菜单(DYEmaNativeMenu)提供
     if (!DAILPViewControllerIsLongPressPanel(vc)) return;
     if (!vc.isViewLoaded || !vc.view) return;
 
