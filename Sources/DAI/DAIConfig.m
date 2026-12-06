@@ -365,6 +365,15 @@ static NSString *DAISanitizeKey(NSString *s) {
  [[self defaults] setBool:v forKey:kDAIAutoSparkEnabledKey];
 }
 
+#pragma mark - Voice Forward (语音转发，AI 助手相关，默认关闭)
+
+- (BOOL)voiceForwardEnabled {
+ return [[self defaults] boolForKey:kDAIVoiceForwardEnabledKey];
+}
+- (void)setVoiceForwardEnabled:(BOOL)v {
+ [[self defaults] setBool:v forKey:kDAIVoiceForwardEnabledKey];
+}
+
 - (NSString *)autoSparkMessageText {
  NSString *v = [[self defaults] stringForKey:kDAIAutoSparkMsgTextKey];
  return v.length > 0 ? v : @"";
