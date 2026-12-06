@@ -116,3 +116,12 @@
 - **DY778 无伪装功能**（0 处）。
 - 伪装在 DouyinAIHelper 的 `DAIJokerProfile`：**别人头像主页 → 封面右上角「伪装」按钮 → 本机渲染成目标资料**；**无每日/次数/冷却限制**（源码无 每天/限制/次数/cooldown）。DYEma 已采用它并保留。
 - 按钮文案已去 emoji（原「 伪装」→「伪装」）。
+
+## 九、v3：改回原生轻量（针对发热/花哨/悬浮球）
+
+- 反馈：悬浮球+自绘卡片+花哨弹窗太重、发烫；保存要像 DYYY 那样在抖音原生长按面板里点。
+- 处置：
+  1. 停装 DAIFloatingButton / DAINoticeView / DAILongPressInjector（去掉悬浮球、首启弹窗、自绘卡片）。
+  2. 新增 Sources/DYEmaNativeMenu.xm：Hook 原生 AWEModernLongPressPanelTableViewController -dataArray，增量注入「保存视频/封面/原声/当前原图/全部原图/作品数据/一键识曲」，保存走 DYYY 内核，图标用原生 duxIconName。
+  3. 续火花/刷礼/确认/时间样式 增加“细节子页”入口（DAI 各自 createSettingsViewController，续火花可**选互关好友**）。
+- 伪装核查结论不变：三个原始项目仅 DouyinAIHelper 有“小丑/伪装”；DY778(1.0-3) 0 处。若提供更新版 DY778 可再合并。
