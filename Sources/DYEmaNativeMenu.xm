@@ -1,10 +1,9 @@
 //
 //  DYEmaNativeMenu.xm
-//  原生保存面板 —— 与 DYYY（华米）一致的做法：
-//   · 注入抖音原生长按面板，自定义组 isDYYYCustomGroup=YES + groupType 11/12 + isModern=YES
-//   · 按 DYYY 相同规则把按钮分成 1~2 行，prepend 到原生数组
-//   · 配套 cell 尺寸 Hook（73 高、按数量均分宽度），保证样式和 DYYY 的“保存图片”完全一致
-//   · 全程 @try/@catch，避免崩溃
+//  照 DYYY：把“保存项”直接列在抖音原生「长按面板」上（不是单入口再弹子面板）。
+//  只列保存相关：保存视频 / 保存当前原图 / 保存全部原图 / 保存原声 / 保存封面 / 保存头像。
+//  自定义组 isDYYYCustomGroup=YES + groupType 11/12 + isModern=YES + 行拆分 + 73 尺寸，和 DYYY 一致。
+//  保存全部走 DYYY 下载内核；全程 @try/@catch 防崩。
 //
 #import <UIKit/UIKit.h>
 #import <objc/message.h>
@@ -12,8 +11,6 @@
 #import "DYYYManager.h"
 #import "DYYYToast.h"
 #import "DYYYUtils.h"
-#import "DAIWorkInspector.h"
-#import "DAIMusicRecognizer.h"
 
 static void DYEmaDismissPanel(void) {
     Class mgr = NSClassFromString(@"AWELongPressPanelManager");
@@ -24,7 +21,6 @@ static void DYEmaDismissPanel(void) {
         }
     }
 }
-
 static NSArray<NSString *> *DYEmaURLs(id urlModel) {
     if (!urlModel) return @[];
     for (NSString *k in @[@"originURLList", @"urlList", @"URLList", @"url_list"]) {
@@ -33,7 +29,6 @@ static NSArray<NSString *> *DYEmaURLs(id urlModel) {
     }
     return @[];
 }
-
 static NSString *DYEmaFirstBestURL(id urlModel) {
     NSArray *urls = DYEmaURLs(urlModel);
     for (NSString *s in urls) {
@@ -43,10 +38,13 @@ static NSString *DYEmaFirstBestURL(id urlModel) {
     }
     return urls.count ? urls.firstObject : nil;
 }
-
+static BOOL DYEmaSaveOn(NSString *k) {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if ([d objectForKey:k] == nil) return YES;   // 未设置=默认开
+    return [d boolForKey:k];
+}
 static AWELongPressPanelBaseViewModel *DYEmaItem(id model, NSInteger actionType, NSString *icon, NSString *title, dispatch_block_t run) {
-    Class cls = NSClassFromString(@"AWELongPressPanelBaseViewModel");
-    AWELongPressPanelBaseViewModel *vm = [[cls alloc] init];
+    AWELongPressPanelBaseViewModel *vm = [[NSClassFromString(@"AWELongPressPanelBaseViewModel") alloc] init];
     vm.awemeModel = model;
     vm.actionType = actionType;
     vm.duxIconName = icon;
@@ -56,7 +54,6 @@ static AWELongPressPanelBaseViewModel *DYEmaItem(id model, NSInteger actionType,
 }
 
 %hook AWEModernLongPressPanelTableViewController
-
 - (NSArray *)dataArray {
     NSArray *orig = %orig ?: @[];
     @try {
@@ -68,66 +65,60 @@ static AWELongPressPanelBaseViewModel *DYEmaItem(id model, NSInteger actionType,
         id music = [model valueForKey:@"music"];
         id albumImages = [model valueForKey:@"albumImages"];
         if (![albumImages isKindOfClass:[NSArray class]]) albumImages = nil;
+        NSString *avatarURL = nil;
+        @try {
+            id author = [model valueForKey:@"author"];
+            for (NSString *k in @[@"avatarLarger", @"avatarMedium", @"avatarThumb", @"avatar168", @"avatarURL"]) {
+                avatarURL = DYEmaFirstBestURL([author valueForKey:k]);
+                if (avatarURL.length) break;
+            }
+        } @catch (__unused NSException *e) {}
 
         NSMutableArray *viewModels = [NSMutableArray array];
 
-        // 视频：保存视频/封面/原声（DYYY 内核）
+        // 视频：保存视频 / 封面 / 原声
         if (awemeType != 68 && video) {
             NSString *vURL = DYEmaFirstBestURL([video valueForKey:@"h264URL"]);
             if (!vURL) vURL = DYEmaFirstBestURL([video valueForKey:@"playURL"]);
             NSString *aURL = DYEmaFirstBestURL([music valueForKey:@"playURL"]);
             NSString *cURL = DYEmaFirstBestURL([video valueForKey:@"coverURL"]);
             if (!cURL) cURL = DYEmaFirstBestURL([video valueForKey:@"cover"]);
-            if (vURL.length) {
-                [viewModels addObject:DYEmaItem(model, 666, @"ic_boxarrowdownhigh_outlined", @"保存视频", ^{
-                    [DYYYManager downloadMedia:[NSURL URLWithString:vURL] mediaType:MediaTypeVideo
-                                         audio:aURL.length ? [NSURL URLWithString:aURL] : nil completion:^(BOOL s) {}];
-                })];
-            }
-            if (cURL.length) {
-                [viewModels addObject:DYEmaItem(model, 667, @"ic_image_outlined_20", @"保存封面", ^{
-                    [DYYYManager downloadMedia:[NSURL URLWithString:cURL] mediaType:MediaTypeImage audio:nil completion:^(BOOL s) {}];
-                })];
-            }
-            if (aURL.length) {
-                [viewModels addObject:DYEmaItem(model, 668, @"ic_music_outlined_20", @"保存原声", ^{
-                    [DYYYManager downloadMedia:[NSURL URLWithString:aURL] mediaType:MediaTypeAudio audio:nil completion:^(BOOL s) {}];
-                })];
-            }
+            if (vURL.length && DYEmaSaveOn(@"dyema.save.video")) [viewModels addObject:DYEmaItem(model, 666, @"ic_boxarrowdownhigh_outlined", @"保存视频", ^{
+                [DYYYManager downloadMedia:[NSURL URLWithString:vURL] mediaType:MediaTypeVideo
+                                     audio:aURL.length ? [NSURL URLWithString:aURL] : nil completion:^(BOOL s) {}];
+            })];
+            if (cURL.length && DYEmaSaveOn(@"dyema.save.cover")) [viewModels addObject:DYEmaItem(model, 667, @"ic_image_outlined_20", @"保存封面", ^{
+                [DYYYManager downloadMedia:[NSURL URLWithString:cURL] mediaType:MediaTypeImage audio:nil completion:^(BOOL s) {}];
+            })];
+            if (aURL.length && DYEmaSaveOn(@"dyema.save.audio")) [viewModels addObject:DYEmaItem(model, 668, @"ic_music_outlined_20", @"保存原声", ^{
+                [DYYYManager downloadMedia:[NSURL URLWithString:aURL] mediaType:MediaTypeAudio audio:nil completion:^(BOOL s) {}];
+            })];
         }
 
-        // 图集：保存当前/全部原图（DYYY 内核）
-        if (awemeType == 68 && [albumImages count]) {
+        // 图集：保存当前原图 / 全部原图
+        if (awemeType == 68 && [albumImages count] && DYEmaSaveOn(@"dyema.save.image")) {
             NSInteger idx = [[model valueForKey:@"currentImageIndex"] integerValue];
             id cur = (idx > 0 && idx <= (NSInteger)[albumImages count]) ? albumImages[idx - 1] : [albumImages firstObject];
             NSString *curURL = DYEmaFirstBestURL(cur);
-            NSString *curTitle = ([albumImages count] == 1) ? @"保存原图" : @"保存当前原图";
-            [viewModels addObject:DYEmaItem(model, 669, @"ic_boxarrowdownhigh_outlined", curTitle, ^{
+            [viewModels addObject:DYEmaItem(model, 669, @"ic_boxarrowdownhigh_outlined", ([albumImages count] == 1 ? @"保存原图" : @"保存当前原图"), ^{
                 if (curURL.length) [DYYYManager downloadMedia:[NSURL URLWithString:curURL] mediaType:MediaTypeImage audio:nil completion:^(BOOL s) {}];
                 else [DYYYUtils showToast:@"未找到图片"];
             })];
-            if ([albumImages count] > 1) {
-                [viewModels addObject:DYEmaItem(model, 670, @"ic_boxarrowdownhigh_outlined", @"保存全部原图", ^{
-                    NSMutableArray *urls = [NSMutableArray array];
-                    for (id im in albumImages) { NSString *u = DYEmaFirstBestURL(im); if (u.length) [urls addObject:u]; }
-                    if (urls.count) [DYYYManager downloadAllImages:urls];
-                    else [DYYYUtils showToast:@"未找到图片"];
-                })];
-            }
+            if ([albumImages count] > 1) [viewModels addObject:DYEmaItem(model, 670, @"ic_boxarrowdownhigh_outlined", @"保存全部原图", ^{
+                NSMutableArray *urls = [NSMutableArray array];
+                for (id im in albumImages) { NSString *u = DYEmaFirstBestURL(im); if (u.length) [urls addObject:u]; }
+                if (urls.count) [DYYYManager downloadAllImages:urls]; else [DYYYUtils showToast:@"未找到图片"];
+            })];
         }
 
-        // 作品数据
-        [viewModels addObject:DYEmaItem(model, 690, @"ic_chartbar_outlined_20", @"作品数据", ^{
-            [DAIWorkInspector presentForCurrentVideo];
-        })];
-        // 一键识曲
-        [viewModels addObject:DYEmaItem(model, 691, @"ic_musicnote_outlined_20", @"一键识曲", ^{
-            [DAIMusicRecognizer recognizeCurrentVideoMusic];
+        // 保存头像
+        if (avatarURL.length && DYEmaSaveOn(@"dyema.save.avatar")) [viewModels addObject:DYEmaItem(model, 671, @"ic_user_outlined_20", @"保存头像", ^{
+            [DYYYManager downloadMedia:[NSURL URLWithString:avatarURL] mediaType:MediaTypeImage audio:nil completion:^(BOOL s) {}];
         })];
 
         if (!viewModels.count) return orig;
 
-        // —— 与 DYYY 完全一致：按行拆分 + isDYYYCustomGroup + 11/12 + isModern ——
+        // —— 与 DYYY 一致：按行拆分 + isDYYYCustomGroup + 11/12 + isModern ——
         NSMutableArray *customGroups = [NSMutableArray array];
         NSInteger total = viewModels.count, first = 0, second = 0;
         if (total <= 2) { first = total; }
@@ -139,17 +130,13 @@ static AWELongPressPanelBaseViewModel *DYEmaItem(id model, NSInteger actionType,
 
         if (first > 0) {
             AWELongPressPanelViewGroupModel *g = [[NSClassFromString(@"AWELongPressPanelViewGroupModel") alloc] init];
-            g.isDYYYCustomGroup = YES;
-            g.groupType = (first <= 3) ? 11 : 12;
-            g.isModern = YES;
+            g.isDYYYCustomGroup = YES; g.groupType = (first <= 3) ? 11 : 12; g.isModern = YES;
             g.groupArr = [viewModels subarrayWithRange:NSMakeRange(0, first)];
             [customGroups addObject:g];
         }
         if (second > 0) {
             AWELongPressPanelViewGroupModel *g = [[NSClassFromString(@"AWELongPressPanelViewGroupModel") alloc] init];
-            g.isDYYYCustomGroup = YES;
-            g.groupType = (second <= 3) ? 11 : 12;
-            g.isModern = YES;
+            g.isDYYYCustomGroup = YES; g.groupType = (second <= 3) ? 11 : 12; g.isModern = YES;
             g.groupArr = [viewModels subarrayWithRange:NSMakeRange(first, second)];
             [customGroups addObject:g];
         }
@@ -159,30 +146,23 @@ static AWELongPressPanelBaseViewModel *DYEmaItem(id model, NSInteger actionType,
         return orig;
     }
 }
-
 %end
 
-// —— 配套 cell 尺寸（与 DYYY 一致，保证 73 高、按数量均分宽度）——
 %hook AWEModernLongPressHorizontalSettingCell
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
     if (self.longPressViewGroupModel && [self.longPressViewGroupModel isDYYYCustomGroup]) {
-        if (self.dataArray && indexPath.item < self.dataArray.count) {
-            CGFloat itemWidth = collectionView.bounds.size.width / self.dataArray.count;
-            return CGSizeMake(itemWidth, 73);
-        }
+        if (self.dataArray && indexPath.item < self.dataArray.count) return CGSizeMake(collectionView.bounds.size.width / self.dataArray.count, 73);
         return CGSizeMake(73, 73);
     }
     return %orig;
 }
 %end
-
 %hook AWEModernLongPressInteractiveCell
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
     if (self.longPressViewGroupModel && [self.longPressViewGroupModel isDYYYCustomGroup]) {
         if (self.dataArray && indexPath.item < self.dataArray.count) {
             NSInteger n = self.dataArray.count;
-            CGFloat w = (collectionView.bounds.size.width - 12 * (n - 1)) / n;
-            return CGSizeMake(w, 73);
+            return CGSizeMake((collectionView.bounds.size.width - 12 * (n - 1)) / n, 73);
         }
         return CGSizeMake(73, 73);
     }
