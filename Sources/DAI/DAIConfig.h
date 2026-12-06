@@ -117,11 +117,11 @@ typedef NS_ENUM(NSInteger, DAIButtonSizeStyle) {
 @property (nonatomic, assign) BOOL autoSparkShowToast;
 @property (nonatomic, assign) BOOL autoSparkShowAllDoneToast;
 
-// 语音转发开关（AI 助手相关，当前不激活，默认关闭；DAIVoiceForwarder 引用此属性）
-@property (nonatomic, assign) BOOL voiceForwardEnabled;
-
 // v1.0.4 Feed Video Exact Publish Time & IP/Location Label (播放页固定位置精确发布时间+属地)
 @property (nonatomic, assign) BOOL videoMetaLabelEnabled;
+
+// 语音转发（默认关闭；DYEma 不激活该功能，仅补符号完整）
+@property (nonatomic, assign) BOOL voiceForwardEnabled;
 
 // v4.4 Verified Playback & Feed Enhancements (40.6.0 exact selectors)
 @property (nonatomic, assign) BOOL playbackAutoPlayNext;
