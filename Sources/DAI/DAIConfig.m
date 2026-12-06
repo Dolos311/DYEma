@@ -25,7 +25,6 @@ static NSString * const kDAIConfirmLikeKey = @"dai_v104_confirm_like";
 static NSString * const kDAIConfirmCollectKey = @"dai_v104_confirm_collect";
 static NSString * const kDAILiveRealtimeCountKey = @"dai_v104_live_realtime_count";
 static NSString * const kDAIAutoSparkEnabledKey = @"dai_v104_auto_spark_enabled";
-static NSString * const kDAIVoiceForwardEnabledKey = @"dai_v104_voice_forward_enabled";
 static NSString * const kDAIAutoSparkMsgTextKey = @"dai_v104_auto_spark_msg_text";
 static NSString * const kDAIAutoSparkTimeWinOnKey = @"dai_v104_auto_spark_time_win_on";
 static NSString * const kDAIAutoSparkStartMinKey = @"dai_v104_auto_spark_start_min";
@@ -256,17 +255,17 @@ static NSString *DAISanitizeKey(NSString *s) {
 }
 
 - (NSString *)workParserEndpoint {
- return [[self defaults] stringForKey:kDAIWorkParserEndpointKey] ?: @"";
+ return @"";
 }
 - (void)setWorkParserEndpoint:(NSString *)url {
- [[self defaults] setObject:DAITrim(url) forKey:kDAIWorkParserEndpointKey];
+ [[self defaults] removeObjectForKey:kDAIWorkParserEndpointKey];
 }
 
 - (NSString *)workParserApiKey {
- return [[self defaults] stringForKey:kDAIWorkParserApiKeyKey] ?: @"";
+ return @"";
 }
 - (void)setWorkParserApiKey:(NSString *)key {
- [[self defaults] setObject:DAITrim(key) forKey:kDAIWorkParserApiKeyKey];
+ [[self defaults] removeObjectForKey:kDAIWorkParserApiKeyKey];
 }
 
 #pragma mark - v1.0.3 Live Room Local Gift Simulation
@@ -365,15 +364,6 @@ static NSString *DAISanitizeKey(NSString *s) {
  [[self defaults] setBool:v forKey:kDAIAutoSparkEnabledKey];
 }
 
-#pragma mark - Voice Forward (语音转发，AI 助手相关，默认关闭)
-
-- (BOOL)voiceForwardEnabled {
- return [[self defaults] boolForKey:kDAIVoiceForwardEnabledKey];
-}
-- (void)setVoiceForwardEnabled:(BOOL)v {
- [[self defaults] setBool:v forKey:kDAIVoiceForwardEnabledKey];
-}
-
 - (NSString *)autoSparkMessageText {
  NSString *v = [[self defaults] stringForKey:kDAIAutoSparkMsgTextKey];
  return v.length > 0 ? v : @"";
@@ -433,6 +423,8 @@ static NSString *DAISanitizeKey(NSString *s) {
 - (void)setVideoMetaLabelEnabled:(BOOL)v {
  [[self defaults] setBool:v forKey:kDAIVideoMetaEnabledKey];
 }
+- (BOOL)voiceForwardEnabled { return [[self defaults] boolForKey:@"dai_voice_forward_enabled"]; }
+- (void)setVoiceForwardEnabled:(BOOL)v { [[self defaults] setBool:v forKey:@"dai_voice_forward_enabled"]; }
 
 - (BOOL)hasAcceptedLiveGiftDisclaimer {
  return [[self defaults] boolForKey:kDAILiveGiftDisclaimerKey];
