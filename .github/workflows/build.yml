@@ -23,8 +23,10 @@ jobs:
         run: |
           export THEOS=$HOME/theos
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          # iOS SDK（theos/sdks 提供打包好的 SDK）
-          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          # iOS SDK：recursive clone 已带 sdks 子模块；仅当缺失时再单独拉取
+          if [ ! -d "$THEOS/sdks" ]; then
+            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          fi
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$THEOS/bin" >> $GITHUB_PATH
 
